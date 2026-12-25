@@ -121,6 +121,37 @@ export async function markReminded(env: Env, bookingIds: number[]): Promise<void
     .run();
 }
 
+/**
+ * Bookings that ended within the last `windowSeconds` whose booker should be asked where they parked.
+ * Skipped if the location was updated within `freshSeconds` of the end or later, or if the
+ * booker still has the car on a back-to-back booking.
+ */
+export async function dueParkingPrompts(
+  env: Env,
+  windowSeconds: number,
+  freshSeconds: number,
+): Promise<Booking[]> {
+  const { results } = await env.DB.prepare(
+    "SELECT b.id, b.user_id, b.starts_at, b.ends_at, u.first_name FROM bookings b " +
+      "LEFT JOIN users u ON u.telegram_id = b.user_id " +
+      "WHERE b.parking_prompt_sent = 0 AND b.ends_at <= unixepoch() " +
+      "AND b.ends_at > unixepoch() - ?1 " +
+      "AND NOT EXISTS (SELECT 1 FROM car_status s WHERE s.updated_at >= b.ends_at - ?2) " +
+      "AND NOT EXISTS (SELECT 1 FROM bookings n WHERE n.user_id = b.user_id AND n.starts_at = b.ends_at)",
+  )
+    .bind(windowSeconds, freshSeconds)
+    .all<BookingRow>();
+  return results.map(toBooking);
+}
+
+export async function markParkingPrompted(env: Env, bookingIds: number[]): Promise<void> {
+  if (bookingIds.length === 0) return;
+  const placeholders = bookingIds.map(() => "?").join(",");
+  await env.DB.prepare(`UPDATE bookings SET parking_prompt_sent = 1 WHERE id IN (${placeholders})`)
+    .bind(...bookingIds)
+    .run();
+}
+
 /** The user's own bookings that haven't ended yet (includes one in progress), soonest first. */
 export async function upcomingBookingsForUser(env: Env, userId: number, now: number): Promise<Booking[]> {
   const { results } = await env.DB.prepare(

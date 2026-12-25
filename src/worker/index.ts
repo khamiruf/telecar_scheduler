@@ -6,14 +6,16 @@ import { getCarStatus, setCarLocation } from "./core/car";
 import {
   cancelBooking,
   createBooking,
+  dueParkingPrompts,
   dueReminders,
   listBookings,
+  markParkingPrompted,
   markReminded,
 } from "./core/bookings";
 import { validateInitData } from "./telegram/auth";
 import { handleUpdate } from "./telegram/webhook";
 import type { TgUpdate } from "./telegram/api";
-import { notifyBooked, notifyCancelled, notifyLocation, notifyReminder } from "./telegram/notify";
+import { notifyBooked, notifyCancelled, notifyLocation, notifyParkingPrompt, notifyReminder } from "./telegram/notify";
 
 type AppContext = { Bindings: Env; Variables: { user: User } };
 
@@ -120,7 +122,8 @@ app.route("/api", api);
 // any route not matched above.
 
 // ---------------------------------------------------------------------------
-// Cron: remind the group ~30 minutes before a booking starts
+// Cron: remind the booker ~30 minutes before a booking starts, and ask where
+// the car is parked once it ends
 // ---------------------------------------------------------------------------
 
 async function sendReminders(env: Env): Promise<void> {
@@ -135,9 +138,22 @@ async function sendReminders(env: Env): Promise<void> {
   }
 }
 
+async function sendParkingPrompts(env: Env): Promise<void> {
+  const due = await dueParkingPrompts(env, 60 * 60, 30 * 60);
+  if (due.length === 0) return;
+  await markParkingPrompted(
+    env,
+    due.map((b) => b.id),
+  );
+  for (const booking of due) {
+    await notifyParkingPrompt(env, booking);
+  }
+}
+
 export default {
   fetch: app.fetch,
   scheduled: (_event, env, ctx) => {
     ctx.waitUntil(sendReminders(env));
+    ctx.waitUntil(sendParkingPrompts(env));
   },
 } satisfies ExportedHandler<Env>;

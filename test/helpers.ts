@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { vi } from "vitest";
@@ -13,7 +13,10 @@ export function sg(local: string): number {
 /** In-memory SQLite behind the slice of the D1 API the worker uses, with the real migrations applied. */
 export function fakeD1() {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(path.resolve(__dirname, "../migrations/0001_init.sql"), "utf8"));
+  const migrations = path.resolve(__dirname, "../migrations");
+  for (const file of readdirSync(migrations).sort()) {
+    db.exec(readFileSync(path.join(migrations, file), "utf8"));
+  }
   const d1 = {
     prepare(sql: string) {
       let params: unknown[] = [];

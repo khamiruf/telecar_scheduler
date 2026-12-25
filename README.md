@@ -103,6 +103,7 @@ Each person messages the bot `/start`; it replies with their id. You add them:
 | Open the schedule | `/calendar` (or `/app`), or "show me the calendar" |
 | Help | `/help`, "what can you do?" — private-chat text and voice notes accept all of the above, incl. Singlish/Malay |
 | Reminders | The group gets a ping ~30 min before each booking starts |
+| Parking prompt | When your booking ends, the bot asks you where the car is parked (within ~15 min); reply `4B` or a voice note. Skipped if the location was updated in the last 30 min of the booking or since, or if you have the next booking too |
 
 ## Development
 
