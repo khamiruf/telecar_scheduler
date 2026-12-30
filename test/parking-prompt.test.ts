@@ -61,6 +61,19 @@ describe("parking prompt when a booking ends", () => {
     expect(db.prepare("SELECT level FROM car_status").get()).toMatchObject({ level: "4B" });
   });
 
+  it("asks after the end even though the start reminder was already sent", async () => {
+    book(FATIM, now + 10 * MIN, now + 60 * MIN);
+    await runCron();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body.text).toContain("Your booking starts at");
+
+    db.prepare("UPDATE bookings SET starts_at = ?, ends_at = ?").run(now - 60 * MIN, now - 5 * MIN);
+    await runCron();
+    await runCron();
+    expect(calls).toHaveLength(2);
+    expect(calls[1].body.text).toContain("Where is the car parked?");
+  });
+
   it("asks when no location was ever recorded", async () => {
     book(FATIM, now - 120 * MIN, now - 5 * MIN);
     await runCron();

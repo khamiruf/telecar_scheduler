@@ -100,6 +100,9 @@ export async function currentOrNextBooking(env: Env, now: number): Promise<Booki
   return row ? toBooking(row) : null;
 }
 
+// bookings.reminder_sent tracks both messages a booking can trigger:
+// 0 = none yet, 1 = start reminder sent, 2 = parking prompt sent (the booking is over).
+
 /** Bookings starting within the next `windowSeconds` that haven't been reminded yet. */
 export async function dueReminders(env: Env, windowSeconds: number): Promise<Booking[]> {
   const { results } = await env.DB.prepare(
@@ -134,7 +137,7 @@ export async function dueParkingPrompts(
   const { results } = await env.DB.prepare(
     "SELECT b.id, b.user_id, b.starts_at, b.ends_at, u.first_name FROM bookings b " +
       "LEFT JOIN users u ON u.telegram_id = b.user_id " +
-      "WHERE b.parking_prompt_sent = 0 AND b.ends_at <= unixepoch() " +
+      "WHERE b.reminder_sent < 2 AND b.ends_at <= unixepoch() " +
       "AND b.ends_at > unixepoch() - ?1 " +
       "AND NOT EXISTS (SELECT 1 FROM car_status s WHERE s.updated_at >= b.ends_at - ?2) " +
       "AND NOT EXISTS (SELECT 1 FROM bookings n WHERE n.user_id = b.user_id AND n.starts_at = b.ends_at)",
@@ -147,7 +150,7 @@ export async function dueParkingPrompts(
 export async function markParkingPrompted(env: Env, bookingIds: number[]): Promise<void> {
   if (bookingIds.length === 0) return;
   const placeholders = bookingIds.map(() => "?").join(",");
-  await env.DB.prepare(`UPDATE bookings SET parking_prompt_sent = 1 WHERE id IN (${placeholders})`)
+  await env.DB.prepare(`UPDATE bookings SET reminder_sent = 2 WHERE id IN (${placeholders})`)
     .bind(...bookingIds)
     .run();
 }
