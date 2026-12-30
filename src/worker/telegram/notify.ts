@@ -95,3 +95,12 @@ export async function notifyReminder(env: Env, booking: Booking): Promise<void> 
   const where = status ? ` · car is at <b>${escapeHtml(status.level)}</b>` : "";
   await notify(env, booking.userId, `⏰ Your booking starts at ${formatTime(booking.startsAt)}${where}`);
 }
+
+export async function notifyParkingPrompt(env: Env, booking: Booking): Promise<void> {
+  await notify(
+    env,
+    booking.userId,
+    `\u{1F17F}\u{FE0F} Your booking ended at ${formatTime(booking.endsAt)}. Where is the car parked?\n` +
+      "Reply with the level (e.g. <b>4B</b>) or send a voice note.",
+  );
+}
